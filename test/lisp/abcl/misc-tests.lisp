@@ -166,3 +166,18 @@
     (third (second (macroexpand-1 '(formatter "~
 "))))
   (block nil))
+
+;;; SUBTYPEP of a DEFTYPE that names a class answered NIL, T against
+;;; the superclasses of that class.
+(define-condition subtypep-alias-condition (serious-condition) ())
+(deftype subtypep-alias-condition-alias () 'subtypep-alias-condition)
+(defclass subtypep-alias-class () ())
+(deftype subtypep-alias-class-alias () 'subtypep-alias-class)
+
+(deftest subtypep.deftype-class-alias.1
+  (mapcar (lambda (types) (multiple-value-list (apply #'subtypep types)))
+          '((subtypep-alias-condition-alias serious-condition)
+            (subtypep-alias-condition-alias condition)
+            (subtypep-alias-class-alias standard-object)
+            (subtypep-alias-class-alias condition)))
+  ((t t) (t t) (t t) (nil t)))

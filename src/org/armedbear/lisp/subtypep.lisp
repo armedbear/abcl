@@ -512,8 +512,14 @@
         (let ((t1 (if classp-1 (class-name type1) type1))
               (t2 (if classp-2 (class-name type2) type2)))
           (return-from %subtypep (values (simple-subtypep t1 t2) t))))))
-  (setf type1 (normalize-type type1)
-        type2 (normalize-type type2))
+  (let ((ntype1 (normalize-type type1))
+        (ntype2 (normalize-type type2)))
+    ;; A DEFTYPE may expand to a class name: redo the class checks above.
+    (when (and (atom ntype1) (atom ntype2)
+               (not (and (eq ntype1 type1) (eq ntype2 type2))))
+      (return-from %subtypep (%subtypep ntype1 ntype2 environment)))
+    (setf type1 ntype1
+          type2 ntype2))
   (when (eq type1 type2)
     (return-from %subtypep (values t t)))
   (let (t1 t2 i1 i2)
