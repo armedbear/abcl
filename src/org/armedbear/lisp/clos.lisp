@@ -3743,7 +3743,7 @@ or T when any keyword is acceptable due to presence of
   (std-shared-initialize instance slot-names initargs))
 
 (defmethod shared-initialize ((slot slot-definition) slot-names
-                              &rest args
+                              &rest all-keys
                               &key name initargs initform initfunction
                               readers writers allocation
                               &allow-other-keys)
@@ -3752,7 +3752,7 @@ or T when any keyword is acceptable due to presence of
   (declare (ignore slot-names)) ;;TODO?
   (declare (ignore name initargs initform initfunction readers writers allocation))
   ;;For built-in slots
-  (apply #'init-slot-definition slot :allow-other-keys t args)
+  (apply #'init-slot-definition slot :allow-other-keys t all-keys)
   ;;For user-defined slots
   (call-next-method))
 

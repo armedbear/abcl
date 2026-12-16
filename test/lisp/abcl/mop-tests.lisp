@@ -316,3 +316,38 @@
       (ensure-generic-function 'mop-test.foo)
       (not (null (mop:generic-function-argument-precedence-order #'mop-test.foo))))
   t)
+
+;; initargs and initforms of slots added by a slot definition subclass
+(defclass slot-definition-initargs.slotd (mop:standard-direct-slot-definition)
+  ((extra :initarg :extra :initform :default
+          :reader slot-definition-initargs.extra)))
+
+(defclass slot-definition-initargs.meta (standard-class)
+  ())
+
+(defmethod mop:validate-superclass ((class slot-definition-initargs.meta)
+                                    (super standard-class))
+  t)
+
+(defmethod mop:direct-slot-definition-class ((class slot-definition-initargs.meta)
+                                             &rest initargs)
+  (declare (ignore initargs))
+  (find-class 'slot-definition-initargs.slotd))
+
+(deftest slot-definition-initargs.1
+  (let ((slot (make-instance 'slot-definition-initargs.slotd :name 'x :extra 5)))
+    (list (mop:slot-definition-name slot)
+          (slot-definition-initargs.extra slot)))
+  (x 5))
+
+(deftest slot-definition-initargs.2
+  (slot-definition-initargs.extra
+   (make-instance 'slot-definition-initargs.slotd :name 'x))
+  :default)
+
+(deftest slot-definition-initargs.3
+  (let ((class (eval '(defclass slot-definition-initargs.user ()
+                       ((a :extra 7))
+                       (:metaclass slot-definition-initargs.meta)))))
+    (slot-definition-initargs.extra (first (mop:class-direct-slots class))))
+  7)
