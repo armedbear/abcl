@@ -95,13 +95,24 @@ public final class make_array
     } else {
       dimv[0] = Fixnum.getValue(dimensions);
     }
+    // Check every dimension, and the total size (1 for rank 0).
+    long totalSize = 1;
+    for (int i = 0; i < rank; i++) {
+      final int size = dimv[i];
+      if (size < 0 || size >= ARRAY_DIMENSION_MAX) {
+        return error(new LispError(checkArraySize(size)));
+      }
+      totalSize = Math.min(totalSize * size, (long) ARRAY_DIMENSION_MAX);
+    }
+    if (totalSize >= ARRAY_DIMENSION_MAX) {
+      return error(new LispError("The total size of an array with dimensions "
+                                 + args[0].princToString()
+                                 + " is >= ARRAY-TOTAL-SIZE-LIMIT ("
+                                 + ARRAY_DIMENSION_MAX + ")."));
+    }
     if (displacedTo != NIL) {
         // FIXME Make sure element type (if specified) is compatible with
         // displaced-to array.
-        final int size = dimv[0];
-        if (size < 0 || size >= ARRAY_DIMENSION_MAX){
-            return error(new LispError(checkArraySize(size)));
-        }
         final AbstractArray array = checkArray(displacedTo);
         if (initialElementProvided != NIL) {
           return error(new LispError("Initial element must not be specified for a displaced array."));
@@ -114,6 +125,13 @@ public final class make_array
           displacement = Fixnum.getValue(displacedIndexOffset);
         } else {
           displacement = 0;
+        }
+        if (displacement < 0
+            || displacement + totalSize > array.getTotalSize()) {
+          return error(new LispError("Cannot displace an array of total size "
+                                     + totalSize + " at offset " + displacement
+                                     + " into an array of total size "
+                                     + array.getTotalSize() + "."));
         }
         if (rank == 1)
           {
