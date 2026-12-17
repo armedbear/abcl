@@ -453,8 +453,10 @@ public final class ComplexVector_ByteBuffer extends AbstractVector
         } else {
           newElements = ByteBuffer.allocate(newCapacity);
         }
-        newElements.put(elements.array(), 0, 
-                        Math.min(capacity, newCapacity));
+        final int limit = Math.min(capacity, newCapacity);
+        for (int i = 0; i < limit; i++) {
+          newElements.put(i, elements.get(i));
+        }
         elements = newElements;
       }
       // Initialize new elements (if applicable).

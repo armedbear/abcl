@@ -341,7 +341,7 @@ public final class ComplexBitVector extends AbstractBitVector
             displacement = 0;
             isDisplaced = false;
         }
-        if (capacity != newCapacity) {
+        if (capacity != newCapacity || initialContents != null) {
             int size = newCapacity >>> 6;
             if ((newCapacity & LONG_MASK) != 0)
                 ++size;
