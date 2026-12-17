@@ -153,6 +153,87 @@
     (package-error-package (nth-value 1 (ignore-errors (intern "FOO" :bar))))
   :bar)
 
+;;; ADJUST-ARRAY of specialised vectors and arrays, with both buffer
+;;; allocation policies.
+(defun call-with-buffer-policy (policy function)
+  (let ((old (java:jfield "org.armedbear.lisp.Java$Buffers" "active")))
+    (unwind-protect
+         (progn
+           (setf (java:jfield "org.armedbear.lisp.Java$Buffers" "active")
+                 (java:jfield "org.armedbear.lisp.Java$Buffers$AllocationPolicy"
+                              policy))
+           (funcall function))
+      (setf (java:jfield "org.armedbear.lisp.Java$Buffers" "active") old))))
+
+(deftest adjust-array.specialised-vector.1
+  (loop :for policy :in '("NIO" "PRIMITIVE_ARRAY")
+        :collect
+        (call-with-buffer-policy
+         policy
+         (lambda ()
+           (loop :for (type value) :in '(((unsigned-byte 16) 65535)
+                                         ((unsigned-byte 32) 4000000000))
+                 :collect
+                 (flet ((v () (make-array 2 :element-type type
+                                            :initial-contents (list 1 value))))
+                   (list (coerce (adjust-array (v) 4 :initial-element 7) 'list)
+                         (coerce (adjust-array (v) 3) 'list)
+                         (coerce (adjust-array (v) 1) 'list)
+                         (equal (array-element-type (adjust-array (v) 4))
+                                (array-element-type (v)))))))))
+  ((((1 65535 7 7) (1 65535 0) (1) t)
+    ((1 4000000000 7 7) (1 4000000000 0) (1) t))
+   (((1 65535 7 7) (1 65535 0) (1) t)
+    ((1 4000000000 7 7) (1 4000000000 0) (1) t))))
+
+;;; Vectors in direct NIO buffers have no Java array behind them.
+(deftest adjust-array.specialised-vector.2
+  (call-with-buffer-policy
+   "NIO"
+   (lambda ()
+     (list
+      (loop :for (type value) :in '(((unsigned-byte 8) 255)
+                                    ((unsigned-byte 16) 65535)
+                                    ((unsigned-byte 32) 4000000000))
+            :collect
+            (list
+             (coerce (adjust-array (make-array 2 :element-type type :nio-direct t
+                                                 :initial-contents (list 1 value))
+                                   4 :initial-element 7)
+                     'list)
+             (let ((v (make-array 2 :element-type type :nio-direct t :adjustable t
+                                    :initial-contents (list 1 value))))
+               (adjust-array v 3 :initial-element 7)
+               (coerce v 'list))))
+      (let ((v (make-array 2 :element-type '(unsigned-byte 32) :nio-direct t
+                             :displaced-to (make-array 3 :element-type '(unsigned-byte 32)
+                                                         :initial-contents '(1 2 3))
+                             :displaced-index-offset 1)))
+        (adjust-array v 2)
+        (adjust-array v 3 :initial-element 7)
+        (coerce v 'list)))))
+  ((((1 255 7 7) (1 255 7))
+    ((1 65535 7 7) (1 65535 7))
+    ((1 4000000000 7 7) (1 4000000000 7)))
+   (2 3 7)))
+
+(deftest adjust-array.specialised-vector.3
+  (let ((v (make-array 3 :element-type 'bit :adjustable t
+                         :initial-contents '(1 0 1))))
+    (adjust-array v 3 :initial-contents '(0 1 0))
+    v)
+  #*010)
+
+(deftest adjust-array.specialised-array.1
+  (call-with-buffer-policy
+   "PRIMITIVE_ARRAY"
+   (lambda ()
+     (let ((a (make-array '(2 2) :element-type '(unsigned-byte 16)
+                                 :initial-contents '((1 300) (65535 4)))))
+       (list (aref a 0 1) (aref a 1 0)
+             (aref (adjust-array a '(2 2) :initial-contents '((5 6) (7 1000))) 1 1)))))
+  (300 65535 1000))
+
 ;;; Simple LOOP requires only compound forms. Hence NIL is not
 ;;; permitted. Some FORMAT directives (like newline) return NIL
 ;;; as the form when they have nothing to add to the body.

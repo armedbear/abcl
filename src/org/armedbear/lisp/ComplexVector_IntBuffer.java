@@ -436,9 +436,10 @@ public final class ComplexVector_IntBuffer
         } else {
           newElements = IntBuffer.allocate(newCapacity);
         }
-        newElements.put(elements.array(),
-                        0, Math.min(capacity, newCapacity));
-        newElements.position(0);
+        final int limit = Math.min(capacity, newCapacity);
+        for (int i = 0; i < limit; i++) {
+          newElements.put(i, elements.get(i));
+        }
         elements = newElements;
       }
       // Initialize new elements (if aapplicable).

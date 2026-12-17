@@ -291,13 +291,14 @@ public final class BasicVector_UnsignedByte32 extends AbstractVector
       }
     if (capacity != newCapacity)
       {
-        LispObject[] newElements = new LispObject[newCapacity];
-        System.arraycopy(elements, 0, newElements, 0,
+        BasicVector_UnsignedByte32 v =
+          new BasicVector_UnsignedByte32(newCapacity);
+        System.arraycopy(elements, 0, v.elements, 0,
                          Math.min(capacity, newCapacity));
         if (initialElement != null)
             for (int i = capacity; i < newCapacity; i++)
-                newElements[i] = initialElement;
-        return new BasicVector_UnsignedByte32(newElements);
+                v.aset(i, initialElement);
+        return v;
       }
     // No change.
     return this;
