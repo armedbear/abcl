@@ -2406,11 +2406,9 @@ public final class Primitives {
         public LispObject execute(LispObject first, LispObject second)
 
         {
-            // Rank zero array.
-            final ZeroRankArray array;
-            if (first instanceof ZeroRankArray) {
-                array = (ZeroRankArray) first;
-            } else {
+            // Rank zero array, possibly displaced.
+            final AbstractArray array = checkArray(first);
+            if (array.getRank() != 0) {
                 return error(new TypeError("The value " +
                                            first.princToString() +
                                            " is not an array of rank 0."));

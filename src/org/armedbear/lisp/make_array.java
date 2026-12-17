@@ -59,6 +59,43 @@ public final class make_array
         return sb.toString();
   }
 
+  /** Checks every dimension in DIMV, and the total size (1 for rank 0),
+   * of an array to be made or adjusted. Returns the total size.
+   * Shared with ADJUST-ARRAY.
+   *
+   * @param dimensions the dimensions as given, for the error message
+   */
+  static long checkDimensions(int[] dimv, LispObject dimensions) {
+    long totalSize = 1;
+    for (int i = 0; i < dimv.length; i++) {
+      final int size = dimv[i];
+      if (size < 0 || size >= ARRAY_DIMENSION_MAX) {
+        error(new LispError(checkArraySize(size)));
+      }
+      totalSize = Math.min(totalSize * size, (long) ARRAY_DIMENSION_MAX);
+    }
+    if (totalSize >= ARRAY_DIMENSION_MAX) {
+      error(new LispError("The total size of an array with dimensions "
+                          + dimensions.princToString()
+                          + " is >= ARRAY-TOTAL-SIZE-LIMIT ("
+                          + ARRAY_DIMENSION_MAX + ")."));
+    }
+    return totalSize;
+  }
+
+  /** Checks that an array of TOTALSIZE elements displaced to TARGET at
+   * DISPLACEMENT fits in TARGET. Shared with ADJUST-ARRAY. */
+  static void checkDisplacement(long totalSize, AbstractArray target,
+                                int displacement) {
+    if (displacement < 0
+        || displacement + totalSize > target.getTotalSize()) {
+      error(new LispError("Cannot displace an array of total size "
+                          + totalSize + " at offset " + displacement
+                          + " into an array of total size "
+                          + target.getTotalSize() + "."));
+    }
+  }
+
   @Override
   public LispObject execute(LispObject[] args) {
     // What a mess without keywords, but it still works…
@@ -95,13 +132,10 @@ public final class make_array
     } else {
       dimv[0] = Fixnum.getValue(dimensions);
     }
+    final long totalSize = checkDimensions(dimv, args[0]);
     if (displacedTo != NIL) {
         // FIXME Make sure element type (if specified) is compatible with
         // displaced-to array.
-        final int size = dimv[0];
-        if (size < 0 || size >= ARRAY_DIMENSION_MAX){
-            return error(new LispError(checkArraySize(size)));
-        }
         final AbstractArray array = checkArray(displacedTo);
         if (initialElementProvided != NIL) {
           return error(new LispError("Initial element must not be specified for a displaced array."));
@@ -115,6 +149,7 @@ public final class make_array
         } else {
           displacement = 0;
         }
+        checkDisplacement(totalSize, array, displacement);
         if (rank == 1)
           {
             AbstractVector v = null; // FIXME needed to get the compiler not to warn

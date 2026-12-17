@@ -68,31 +68,50 @@ public final class adjust_array extends Primitive
         {
             return error(new LispError("ADJUST-ARRAY: incompatible element type."));
         }
+        final int rank = dimensions.listp() ? dimensions.length() : 1;
+        if (rank != array.getRank()) {
+            return error(new LispError("ADJUST-ARRAY: the new dimensions "
+                                       + dimensions.princToString()
+                                       + " do not match the rank of the array ("
+                                       + array.getRank() + ")."));
+        }
+        int[] dimv = new int[rank];
+        if (dimensions.listp()) {
+            LispObject list = dimensions;
+            for (int i = 0; i < rank; i++) {
+                dimv[i] = Fixnum.getValue(list.car());
+                list = list.cdr();
+            }
+        } else
+            dimv[0] = Fixnum.getValue(dimensions);
+        // Same checks as MAKE-ARRAY.
+        final long totalSize = make_array.checkDimensions(dimv, dimensions);
+        AbstractArray target = null;
+        int displacement = 0;
+        if (displacedTo != NIL) {
+            target = checkArray(displacedTo);
+            if (displacedIndexOffset != NIL)
+                displacement = Fixnum.getValue(displacedIndexOffset);
+            make_array.checkDisplacement(totalSize, target, displacement);
+        }
+        if (fillPointer != NIL && !array.hasFillPointer()) {
+            return error(new LispError("ADJUST-ARRAY: :FILL-POINTER is given, but the array has no fill pointer."));
+        }
         if (array.getRank() == 0) {
-            return array.adjustArray(new int[0], initialElement, initialContents);
+            if (target != null)
+                return array.adjustArray(dimv, target, displacement);
+            return array.adjustArray(dimv, initialElement, initialContents);
         }
         if (!initialElementProvided && array.getElementType() == T)
             initialElement = Fixnum.ZERO;
         if (array.getRank() == 1) {
-            final int newSize;
-            if (dimensions instanceof Cons && dimensions.length() == 1)
-                newSize = Fixnum.getValue(dimensions.car());
-            else
-                newSize = Fixnum.getValue(dimensions);
             if (array instanceof AbstractVector) {
                 AbstractVector v = (AbstractVector) array;
                 AbstractArray v2;
-                if (displacedTo != NIL) {
-                    final int displacement;
-                    if (displacedIndexOffset == NIL)
-                        displacement = 0;
-                    else
-                        displacement = Fixnum.getValue(displacedIndexOffset);
-                    v2 = v.adjustArray(newSize,
-                                        checkArray(displacedTo),
-                                        displacement);
+                if (target != null) {
+                    v2 = v.adjustArray(dimv[0], target, displacement);
                 } else {
-                    v2 = v.adjustArray(newSize,
+                    v2 = v.adjustArray(dimv[0],
                                         initialElement,
                                         initialContents);
                 }
@@ -102,26 +121,8 @@ public final class adjust_array extends Primitive
             }
         }
         // rank > 1
-        final int rank = dimensions.listp() ? dimensions.length() : 1;
-        int[] dimv = new int[rank];
-        if (dimensions.listp()) {
-            for (int i = 0; i < rank; i++) {
-                LispObject dim = dimensions.car();
-                dimv[i] = Fixnum.getValue(dim);
-                dimensions = dimensions.cdr();
-            }
-        } else
-            dimv[0] = Fixnum.getValue(dimensions);
-
-        if (displacedTo != NIL) {
-            final int displacement;
-            if (displacedIndexOffset == NIL)
-                displacement = 0;
-            else
-                displacement = Fixnum.getValue(displacedIndexOffset);
-            return array.adjustArray(dimv,
-                                     checkArray(displacedTo),
-                                     displacement);
+        if (target != null) {
+            return array.adjustArray(dimv, target, displacement);
         } else {
             return array.adjustArray(dimv,
                                      initialElement,

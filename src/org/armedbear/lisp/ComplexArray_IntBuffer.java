@@ -259,6 +259,7 @@ public final class ComplexArray_IntBuffer
                                    LispObject initialContents) {
     if (isAdjustable()) {
       if (initialContents != null) {
+        this.data = IntBuffer.allocate(computeTotalSize(dims));
         setInitialContents(0, dims, initialContents, 0);
       } else {
         //### FIXME Take the easy way out: we don't want to reorganize
@@ -270,11 +271,14 @@ public final class ComplexArray_IntBuffer
         }
         SimpleArray_IntBuffer.copyArray(this, tempArray);
         this.data = tempArray.data;
-
-        for (int i = 0; i < dims.length; i++) {
-          dimv[i] = dims[i];
-        }
       }
+      // No longer displaced, if it was.
+      for (int i = 0; i < dims.length; i++) {
+        dimv[i] = dims[i];
+      }
+      this.totalSize = computeTotalSize(dims);
+      this.array = null;
+      this.displacement = 0;
       return this;
     } else {
       if (initialContents != null) {
