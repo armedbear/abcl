@@ -339,6 +339,8 @@ public final class ComplexVector extends AbstractVector
             if (capacity < minCapacity) {
                 LispObject[] newArray = new LispObject[minCapacity];
                 System.arraycopy(elements, 0, newArray, 0, capacity);
+                for (int i = capacity; i < minCapacity; i++)
+                    newArray[i] = NIL;
                 elements = newArray;
                 capacity = minCapacity;
             }
@@ -354,6 +356,8 @@ public final class ComplexVector extends AbstractVector
                     Math.min(capacity, array.getTotalSize() - displacement);
                 for (int i = 0; i < limit; i++)
                     elements[i] = array.AREF(displacement + i);
+                for (int i = limit; i < minCapacity; i++)
+                    elements[i] = NIL;
                 capacity = minCapacity;
                 array = null;
                 displacement = 0;

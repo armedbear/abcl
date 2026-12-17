@@ -345,6 +345,8 @@ public final class ComplexVector_UnsignedByte32 extends AbstractVector
             if (capacity < minCapacity) {
                 LispObject[] newArray = new LispObject[minCapacity];
                 System.arraycopy(elements, 0, newArray, 0, capacity);
+                for (int i = capacity; i < minCapacity; i++)
+                    newArray[i] = Fixnum.ZERO;
                 elements = newArray;
                 capacity = minCapacity;
             }
@@ -360,6 +362,8 @@ public final class ComplexVector_UnsignedByte32 extends AbstractVector
                     Math.min(capacity, array.getTotalSize() - displacement);
                 for (int i = 0; i < limit; i++)
                     elements[i] = array.AREF(displacement + i);
+                for (int i = limit; i < minCapacity; i++)
+                    elements[i] = Fixnum.ZERO;
                 capacity = minCapacity;
                 array = null;
                 displacement = 0;
@@ -405,10 +409,10 @@ public final class ComplexVector_UnsignedByte32 extends AbstractVector
                 elements = newElements;
             }
             // Initialize new elements (if aapplicable).
-            if (initialElement != null) {
-                for (int i = capacity; i < newCapacity; i++)
-                    elements[i] = initialElement;
-            }
+            if (initialElement == null)
+                initialElement = Fixnum.ZERO;
+            for (int i = capacity; i < newCapacity; i++)
+                elements[i] = initialElement;
         }
         capacity = newCapacity;
         array = null;
