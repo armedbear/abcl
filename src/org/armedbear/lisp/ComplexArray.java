@@ -244,9 +244,10 @@ public final class ComplexArray extends AbstractArray
                                               LispObject initialContents)
             {
         if (isAdjustable()) {
-            if (initialContents != null)
+            if (initialContents != null) {
+                this.data = new LispObject[computeTotalSize(dims)];
                 setInitialContents(0, dims, initialContents, 0);
-            else {
+            } else {
                 //### FIXME Take the easy way out: we don't want to reorganize
                 // all of the array code yet
                 SimpleArray_T tempArray = new SimpleArray_T(dims, elementType);
@@ -254,11 +255,13 @@ public final class ComplexArray extends AbstractArray
                     tempArray.fill(initialElement);
                 SimpleArray_T.copyArray(this, tempArray);
                 this.data = tempArray.data;
-
-                for (int i = 0; i < dims.length; i++)
-                    dimv[i] = dims[i];
-                this.totalSize = computeTotalSize(dims);
             }
+            // No longer displaced, if it was.
+            for (int i = 0; i < dims.length; i++)
+                dimv[i] = dims[i];
+            this.totalSize = computeTotalSize(dims);
+            this.array = null;
+            this.displacement = 0;
             return this;
         } else {
             if (initialContents != null)

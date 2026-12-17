@@ -263,3 +263,145 @@
                                          (array-total-size b))))
       (setf (java:jfield "org.armedbear.lisp.Java$Buffers" "active") policy)))
   ((9 9 2) (9 9 2) (9 9 2) (9 9 2)))
+
+;;; ADJUST-ARRAY: the same checks as MAKE-ARRAY, plus the rank.
+(deftest adjust-array.negative-dimension.1
+  (loop for (old new) in '((2 -1) (2 (-1)) ((2 2) (-2 3)) ((2 2) (2 -3))
+                           ((2 2) (-2 -3)) ((2 2) (0 -1)) ((1 1 1) (1 1 -1)))
+        collect (signals-error (adjust-array (make-array old :adjustable t) new)
+                               'error)
+        collect (signals-error (adjust-array (make-array old) new) 'error)
+        collect (signals-error (adjust-array (make-array old :adjustable t) new
+                                             :displaced-to (make-array 6))
+                               'error))
+  (t t t t t t t t t t t t t t t t t t t t t))
+
+(deftest adjust-array.total-size.1
+  (list (signals-error (adjust-array (make-array '(2 2) :adjustable t)
+                                     '(65536 65536))
+                       'error)
+        (signals-error (adjust-array (make-array '(2 2))
+                                     (list 2 most-positive-fixnum))
+                       'error)
+        (signals-error (adjust-array (make-array '(2 2) :adjustable t)
+                                     '(65536 65536)
+                                     :displaced-to (make-array 6))
+                       'error)
+        (array-total-size (adjust-array (make-array '(1 1 1)) '(65536 65536 0))))
+  (t t t 0))
+
+(deftest adjust-array.rank.1
+  (list (signals-error (adjust-array (make-array '(2 2) :adjustable t) '(4))
+                       'error)
+        (signals-error (adjust-array (make-array '(2 2) :adjustable t)
+                                     '(2 2 2))
+                       'error)
+        (signals-error (adjust-array (make-array '(2 2)) '(2 2 2)) 'error)
+        (signals-error (adjust-array (make-array 4 :adjustable t) '(2 2))
+                       'error)
+        (signals-error (adjust-array (make-array 1 :adjustable t) nil) 'error)
+        (signals-error (adjust-array (make-array nil :adjustable t) '(2))
+                       'error))
+  (t t t t t t))
+
+(deftest adjust-array.displaced-index-offset.1
+  (let ((v (vector 1 2 3)))
+    (list (signals-error (adjust-array (make-array 2 :adjustable t) 5
+                                       :displaced-to v)
+                         'error)
+          (signals-error (adjust-array (make-array 2) 4 :displaced-to v)
+                         'error)
+          (signals-error (adjust-array (make-array 2 :adjustable t) 2
+                                       :displaced-to v
+                                       :displaced-index-offset 2)
+                         'error)
+          (signals-error (adjust-array (make-array 2 :adjustable t) 1
+                                       :displaced-to v
+                                       :displaced-index-offset -1)
+                         'error)
+          (signals-error (adjust-array (make-array '(2 2) :adjustable t)
+                                       '(2 2) :displaced-to v)
+                         'error)
+          (signals-error (adjust-array (make-array '(2 2) :adjustable t)
+                                       '(1 2) :displaced-to v
+                                       :displaced-index-offset -1)
+                         'error)
+          (signals-error (adjust-array (make-array nil :adjustable t) nil
+                                       :displaced-to v
+                                       :displaced-index-offset 3)
+                         'error)
+          (signals-error (adjust-array (make-array 2 :element-type 'character
+                                                     :adjustable t)
+                                       4 :displaced-to (copy-seq "abc"))
+                         'error)
+          (signals-error (adjust-array (make-array 2 :element-type 'bit
+                                                     :adjustable t)
+                                       4 :displaced-to (copy-seq #*101))
+                         'error)
+          (length (adjust-array (make-array 2 :adjustable t) 0
+                                :displaced-to v
+                                :displaced-index-offset 3))))
+  (t t t t t t t t t 0))
+
+(deftest adjust-array.displaced.1
+  (let* ((v (vector 0 1 2 3 4 5))
+         (a (make-array 2 :adjustable t))
+         (b (adjust-array a 2 :displaced-to v :displaced-index-offset 1))
+         (c (adjust-array (make-array '(2 2) :adjustable t) '(2 2)
+                          :displaced-to v :displaced-index-offset 2)))
+    (setf (aref c 1 1) 'x)
+    (values (eq a b) b c v))
+  t #(1 2) #2a((2 3) (4 x)) #(0 1 2 3 4 x))
+
+(deftest adjust-array.multi-dimensional.1
+  (let* ((a (make-array '(2 2) :adjustable t
+                               :initial-contents '((1 2) (3 4))))
+         (b (adjust-array a '(3 3) :initial-element 0))
+         (c (adjust-array (make-array '(2 3) :initial-contents
+                                      '((1 2 3) (4 5 6)))
+                          '(2 2))))
+    (values (eq a b) b c))
+  t #2a((1 2 0) (3 4 0) (0 0 0)) #2a((1 2) (4 5)))
+
+(deftest adjust-array.rank-0.1
+  (let* ((a (make-array nil :adjustable t :initial-element 1))
+         (b (adjust-array a nil :initial-contents 5))
+         (c (adjust-array (make-array nil :displaced-to (vector 7)) nil)))
+    (values (eq a b) (aref b) (array-rank c)))
+  t 5 0)
+
+(deftest adjust-array.fill-pointer.1
+  (list (signals-error (adjust-array (make-array 5 :adjustable t) 4
+                                     :fill-pointer 3)
+                       'error)
+        (let ((a (adjust-array (make-array 5 :fill-pointer 2 :adjustable t) 4
+                               :fill-pointer t)))
+          (list (fill-pointer a) (array-dimension a 0))))
+  (t (4 4)))
+
+;;; ADJUST-ARRAY in place: the displacement and the contents follow the
+;;; new arguments.
+(deftest adjust-array.in-place.2
+  (let* ((v (vector 0 1 2 3 4 5))
+         (a (make-array '(2 2) :adjustable t :displaced-to v)))
+    (adjust-array a '(3 3) :initial-element 0)
+    (values (multiple-value-list (array-displacement a)) a v))
+  (nil 0) #2a((0 1 0) (2 3 0) (0 0 0)) #(0 1 2 3 4 5))
+
+(deftest adjust-array.in-place.3
+  (let* ((v (vector 0 1 2 3))
+         (a (make-array '(2 2) :adjustable t))
+         (b (make-array '(2 2) :adjustable t :displaced-to v)))
+    (adjust-array a '(3 3) :initial-contents '((1 2 3) (4 5 6) (7 8 9)))
+    (adjust-array b '(2 2) :initial-contents '((5 6) (7 8)))
+    (values (array-total-size a) a
+            (multiple-value-list (array-displacement b)) b v))
+  9 #2a((1 2 3) (4 5 6) (7 8 9)) (nil 0) #2a((5 6) (7 8)) #(0 1 2 3))
+
+(deftest adjust-array.in-place.4
+  (loop for type in '((unsigned-byte 8) (unsigned-byte 32))
+        for a = (make-array '(2 2) :element-type type :adjustable t
+                                   :initial-element 1)
+        do (adjust-array a '(3 3) :initial-element 0)
+        collect a)
+  (#2a((1 1 0) (1 1 0) (0 0 0)) #2a((1 1 0) (1 1 0) (0 0 0))))
