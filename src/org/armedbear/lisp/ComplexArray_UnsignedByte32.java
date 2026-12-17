@@ -262,6 +262,7 @@ public final class ComplexArray_UnsignedByte32 extends AbstractArray
 
                 for (int i = 0; i < dims.length; i++)
                     dimv[i] = dims[i];
+                this.totalSize = computeTotalSize(dims);
             }
             return this;
         } else {

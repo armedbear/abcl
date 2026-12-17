@@ -166,3 +166,100 @@
     (third (second (macroexpand-1 '(formatter "~
 "))))
   (block nil))
+
+;;; MAKE-ARRAY: displaced arrays of every rank, and checks on the
+;;; dimensions, the total size and the displaced index offset.
+(deftest make-array.displaced.rank-0.1
+  (let* ((v (vector 1 2 3))
+         (a (make-array nil :displaced-to v :displaced-index-offset 2)))
+    (setf (aref a) 9)
+    (values (array-rank a) (aref a) v
+            (multiple-value-list (array-displacement a))))
+  0 9 #(1 2 9) (#(1 2 9) 2))
+
+(deftest make-array.displaced.rank-0.2
+  (let* ((v (vector 1 2 3))
+         (a (make-array nil :displaced-to v)))
+    (funcall (compile nil (lambda (a) (setf (aref a) 9))) a)
+    (values (funcall (compile nil (lambda (a) (aref a))) a) v))
+  9 #(9 2 3))
+
+(deftest make-array.displaced.rank-2.1
+  (let* ((v (vector 0 1 2 3 4 5 6))
+         (a (make-array '(2 3) :displaced-to v :displaced-index-offset 1)))
+    (setf (aref a 1 0) 'x)
+    (values (array-dimensions a) (aref a 1 2) v))
+  (2 3) 6 #(0 1 2 3 x 5 6))
+
+(deftest make-array.negative-dimension.1
+  (loop for dimensions in '(-1 (-1) (-2 3) (2 -3) (-2 -3) (0 -1) (1 1 -1))
+        collect (signals-error (make-array dimensions) 'error)
+        collect (signals-error (make-array dimensions
+                                           :displaced-to (make-array 6))
+                               'error))
+  (t t t t t t t t t t t t t t))
+
+(deftest make-array.total-size.1
+  (list (signals-error (make-array '(65536 65536)) 'error)
+        (signals-error (make-array (list 2 most-positive-fixnum)) 'error)
+        (signals-error (make-array '(65536 65536)
+                                   :displaced-to (make-array 6))
+                       'error)
+        (array-total-size (make-array '(65536 65536 0))))
+  (t t t 0))
+
+(deftest make-array.displaced-index-offset.1
+  (let ((v (vector 1 2 3)))
+    (list (signals-error (make-array 4 :displaced-to v) 'error)
+          (signals-error (make-array 2 :displaced-to v
+                                       :displaced-index-offset 2)
+                         'error)
+          (signals-error (make-array 1 :displaced-to v
+                                       :displaced-index-offset -1)
+                         'error)
+          (signals-error (make-array '(2 2) :displaced-to v) 'error)
+          (signals-error (make-array nil :displaced-to v
+                                         :displaced-index-offset 3)
+                         'error)
+          (signals-error (make-array nil :displaced-to (vector)) 'error)
+          (signals-error (make-array 4 :element-type 'character
+                                       :displaced-to "abc")
+                         'error)
+          (signals-error (make-array 4 :element-type 'bit
+                                       :displaced-to #*101)
+                         'error)
+          (length (make-array 0 :displaced-to v
+                                :displaced-index-offset 3))))
+  (t t t t t t t t 0))
+
+;;; ADJUST-ARRAY in place updates the total size, so MAKE-ARRAY can
+;;; displace into the adjusted array.
+(deftest adjust-array.in-place.1
+  (let ((a (make-array '(2 2) :adjustable t :initial-element 1))
+        (b (make-array '(3 3) :adjustable t :initial-element 1)))
+    (adjust-array a '(3 3) :initial-element 0)
+    (adjust-array b '(1 2))
+    (values (array-total-size a) (row-major-aref a 8)
+            (length (make-array 9 :displaced-to a))
+            (array-total-size b) b))
+  9 0 9 2 #2a((1 1)))
+
+(deftest adjust-array.in-place.total-size.1
+  (let ((policy (java:jfield "org.armedbear.lisp.Java$Buffers" "active")))
+    (unwind-protect
+         (loop for name in '("NIO" "PRIMITIVE_ARRAY")
+               do (setf (java:jfield "org.armedbear.lisp.Java$Buffers" "active")
+                        (java:jfield "org.armedbear.lisp.Java$Buffers$AllocationPolicy"
+                                     name))
+               nconc (loop for type in '((unsigned-byte 8) (unsigned-byte 32))
+                           for a = (make-array '(2 2) :element-type type
+                                                      :adjustable t)
+                           for b = (make-array '(3 3) :element-type type
+                                                      :adjustable t)
+                           do (adjust-array a '(3 3))
+                              (adjust-array b '(1 2))
+                           collect (list (array-total-size a)
+                                         (length (make-array 9 :displaced-to a))
+                                         (array-total-size b))))
+      (setf (java:jfield "org.armedbear.lisp.Java$Buffers" "active") policy)))
+  ((9 9 2) (9 9 2) (9 9 2) (9 9 2)))

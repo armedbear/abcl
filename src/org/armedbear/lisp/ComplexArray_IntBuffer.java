@@ -274,6 +274,7 @@ public final class ComplexArray_IntBuffer
         for (int i = 0; i < dims.length; i++) {
           dimv[i] = dims[i];
         }
+        this.totalSize = computeTotalSize(dims);
       }
       return this;
     } else {
