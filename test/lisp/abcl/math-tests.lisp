@@ -195,6 +195,35 @@
   (float-sign (sqrt -0.0d0))
   -1.0d0)
 
+;; FLOAT-SIGN
+(deftest float-sign.1
+  (float-sign -1.0 0.0)
+  -0.0)
+
+(deftest float-sign.2
+  (float-sign -1d0 0d0)
+  -0.0d0)
+
+(deftest float-sign.3
+  (float-sign -1.0 -0.0)
+  -0.0)
+
+(deftest float-sign.4
+  (float-sign -0.0 1.0)
+  -1.0)
+
+(deftest float-sign.5
+  (float-sign -0.0d0 1d0)
+  -1.0d0)
+
+(deftest float-sign.6
+  (float-sign 1.0 -0.0)
+  0.0)
+
+(deftest float-sign.7
+  (float-sign -1.0 2d0)
+  -2.0d0)
+
 ;; EXP
 (deftest exp.1
   (exp #c(0 0))

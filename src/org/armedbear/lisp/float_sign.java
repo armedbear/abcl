@@ -63,17 +63,24 @@ public final class float_sign extends Primitive
     public LispObject execute(LispObject first, LispObject second)
 
     {
-        if (!first.floatp())
+        // The sign comes from the sign bit, so that negative zero counts
+        // as negative, as in the one-argument case.
+        final boolean negative;
+        if (first instanceof SingleFloat)
+            negative = Float.floatToRawIntBits(((SingleFloat)first).value) < 0;
+        else if (first instanceof DoubleFloat)
+            negative = Double.doubleToRawLongBits(((DoubleFloat)first).value) < 0;
+        else
             return type_error(first, Symbol.FLOAT);
-        if (!second.floatp())
-            return type_error(second, Symbol.FLOAT);
-        if (first.minusp()) {
-            if (second.minusp())
-                return second;
-            else
-                return Fixnum.ZERO.subtract(second);
-        } else
-            return second.ABS();
+        if (second instanceof SingleFloat) {
+            float f = Math.abs(((SingleFloat)second).value);
+            return SingleFloat.getInstance(negative ? -f : f);
+        }
+        if (second instanceof DoubleFloat) {
+            double d = Math.abs(((DoubleFloat)second).value);
+            return DoubleFloat.getInstance(negative ? -d : d);
+        }
+        return type_error(second, Symbol.FLOAT);
     }
 
     private static final Primitive FLOAT_SIGN = new float_sign();
