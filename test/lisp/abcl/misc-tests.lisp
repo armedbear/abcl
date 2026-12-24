@@ -153,6 +153,13 @@
     (package-error-package (nth-value 1 (ignore-errors (intern "FOO" :bar))))
   :bar)
 
+#+unix
+(deftest run-program.process-pid.1
+  (let ((process (sys:run-program "/bin/sh" '("-c" "echo $$"))))
+    (= (sys:process-pid process)
+       (parse-integer (read-line (sys:process-output process)))))
+  t)
+
 ;;; Simple LOOP requires only compound forms. Hence NIL is not
 ;;; permitted. Some FORMAT directives (like newline) return NIL
 ;;; as the form when they have nothing to add to the body.

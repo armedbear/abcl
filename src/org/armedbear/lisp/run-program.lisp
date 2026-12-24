@@ -370,17 +370,17 @@ value
   (ignore-errors (java:jcall "exitValue" jprocess)))
 
 (defun %process-pid (jprocess)
-  (if (ext:os-unix-p)
-      (let* ((process-class
-               (java:jclass
-                (if (pre-java-11-p)
-                    "java.lang.UNIXProcess"
-                    "java.lang.ProcessImpl")))
-             (field
-               (java:jcall "getDeclaredField" process-class "pid")))
-        (java:jcall "setAccessible" field java:+true+)
-        (java:jcall "get" field jprocess))
-      (error "Can't retrieve PID on this platform.")))
+  (cond ((not (pre-java-11-p))
+         ;; Public since Java 9; works without --add-opens.
+         (java:jcall "pid" jprocess))
+        ((ext:os-unix-p)
+         (let* ((process-class (java:jclass "java.lang.UNIXProcess"))
+                (field
+                  (java:jcall "getDeclaredField" process-class "pid")))
+           (java:jcall "setAccessible" field java:+true+)
+           (java:jcall "get" field jprocess)))
+        (t
+         (error "Can't retrieve PID on this platform."))))
 
 (defun %process-kill (jprocess)
   (java:jcall "destroy" jprocess))
