@@ -425,6 +425,8 @@ public class WeakHashTable
                     }
                     --count;
                 } else if (comparator.keysEqual(key, entryKey)) {
+                    // Read the value first: clear() drops a weak value.
+                    LispObject value = e.getValue();
                     e.clear();
                     if (last == null) {
                         buckets[index] = e.getNext();
@@ -432,7 +434,7 @@ public class WeakHashTable
                         last.setNext(e.getNext());
                     }
                     --count;
-                    return e.getValue();
+                    return value;
                 }
                 last = e;
                 e = e.getNext();

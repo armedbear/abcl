@@ -69,6 +69,19 @@
           (setf entries new-entries))))
     nil)
 
+;;; REMHASH returns true when it removes an entry.
+(deftest weak-hash-table.5
+    (mapcar (lambda (weakness)
+              (let ((ht (make-hash-table :weakness weakness))
+                    (value (list 1)))
+                (setf (gethash 'key ht) value)
+                (list (eq (gethash 'key ht) value)
+                      (remhash 'key ht)
+                      (remhash 'key ht)
+                      (hash-table-count ht))))
+            '(:key :value :key-and-value :key-or-value))
+  ((t t nil 0) (t t nil 0) (t t nil 0) (t t nil 0)))
+
 
             
   
